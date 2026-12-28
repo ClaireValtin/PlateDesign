@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Comptes-rendus TRUPCR</title>
+<meta name="claude:search" content="Générateur de comptes-rendus de biologie moléculaire pour les kits TRUPCR. Quatre onglets (AML, JAK2, BCR-ABL1, Plaque) : on saisit l'identité du patient et les Ct, l'interprétation et la conclusion se rédigent, un aperçu de la page s'affiche et le fichier Word se télécharge. La page signale les contaminations ou valeurs inhabituelles. L'onglet Plaque dessine le plan de plaque à enregistrer ou à imprimer.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark;
+--bg:light-dark(#fbfffe,#0c1b1e);--band:light-dark(#bdeee8,#12333a);--bandink:light-dark(#0a3438,#b9f3ec);--bandmute:light-dark(#22565a,#93c4c3);
+--soft:light-dark(#e3f8f5,#14292e);--desk:light-dark(#d3f1ed,#081316);
+--ink:light-dark(#0f2b2f,#e2f3f2);--mute:light-dark(#456468,#97b5b6);--line:light-dark(#a9cfcc,#2f4d52);
+--act:light-dark(#0b6a70,#9fe8df);--on:light-dark(#fff,#06282b);
+--ok:light-dark(#1e7b45,#7ddfa9);--bad:light-dark(#b03a2e,#ff9d90);--badbg:light-dark(#fde6e2,#3c1a17);--warn:light-dark(#fff1cc,#362b0b);--warnink:light-dark(#4d3800,#ffe3a0)}
+:root[data-mode=light]{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",Roboto,system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+header{background:var(--band);color:var(--bandink);padding:18px max(3vw,16px) 0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+header h1{margin:0;font-size:clamp(24px,3.4vw,34px);line-height:1.1;letter-spacing:-.01em}
+header p{margin:6px 0 18px;color:var(--bandmute);max-width:75ch}
+[role=tablist]{display:flex;gap:4px}
+[role=tab]{flex:0 1 190px;min-height:50px;border:0;border-radius:8px 8px 0 0;background:color-mix(in srgb,var(--bg) 35%,transparent);color:var(--bandink);font:600 17px/1.2 inherit;font-family:inherit;cursor:pointer;padding:8px 14px}
+[role=tab][aria-selected=true]{background:var(--bg);color:var(--ink)}
+main{display:grid;grid-template-columns:minmax(0,1fr)}
+#form{padding:22px max(3vw,16px) 28px}
+#view{background:var(--desk);padding:0 max(2vw,16px) 32px}
+#bar{position:sticky;top:0;background:var(--desk);padding:14px 0 6px;z-index:2}
+#panes{display:none}
+@media(min-width:980px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#view{position:sticky;top:0;height:100vh;overflow-y:auto}}
+@media(max-width:979px){body{padding-bottom:68px}body[data-pane=form] #view,body[data-pane=view] #form,body[data-pane=view] footer{display:none}
+#panes{display:grid;grid-template-columns:1fr 1fr;gap:8px;position:fixed;inset:auto 0 0;padding:8px max(3vw,16px);background:var(--band);z-index:5}
+#panes button[aria-pressed=true]{background:var(--act);color:var(--on)}}
+footer{padding:18px max(3vw,16px) 26px;background:var(--band);color:var(--bandink);font-size:15px}footer p{margin:0;max-width:95ch}
+.qc{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:12px}.qc input{min-height:44px}.qc label{font-weight:400}
+#paper .new{animation:new 1.4s ease-out}@keyframes new{from{background:#7fe3d8}}
+@media(prefers-reduced-motion:reduce){#paper .new{animation:none;outline:2px solid #35b5a8}}
+h2{font-size:19px;line-height:1.25;margin:0 0 12px}
+section{margin-bottom:30px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}.head h2{margin:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px}
+.wide{grid-column:1/-1}
+label.f,.f>span{display:block;font-size:14px;font-weight:600}
+input:not([type=checkbox]),select,textarea{width:100%;min-height:44px;margin-top:4px;padding:9px 11px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);font:16px/1.4 inherit;font-family:inherit}
+textarea{min-height:150px;resize:vertical}
+.up{text-transform:uppercase}
+input[aria-invalid=true]{border:2px solid var(--bad)}
+:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+button.b{min-height:44px;padding:9px 16px;border-radius:7px;border:1px solid var(--act);background:transparent;color:var(--act);font:600 16px/1.2 inherit;font-family:inherit;cursor:pointer}
+button.main{background:var(--act);color:var(--on)}
+button.danger{border-color:var(--bad);color:var(--bad)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;border:0}
+.chips legend{font-size:14px;font-weight:600;margin-bottom:6px;padding:0}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:6px 13px;border:1px solid var(--line);border-radius:7px;cursor:pointer;font-size:15px}
+.chip:has(:checked){border-color:var(--act);background:var(--soft);font-weight:600}
+input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:var(--act);flex:none}
+.res{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:end;padding:14px 0;border-top:1px solid var(--line)}
+.res.t{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+.res b{grid-column:1/-1;font-size:16px}
+.res output{grid-column:1/-1;font-weight:600;font-size:15px}
+@media(max-width:520px){.res.t{grid-template-columns:minmax(0,1fr) auto}.res.t>:nth-child(4){grid-column:1/-1}}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.wait{color:var(--mute);font-weight:400!important}
+.hint{font-size:14px;color:var(--mute);margin:8px 0 0}
+#warn{display:grid;gap:10px;margin-bottom:30px;font-size:15px}
+#warn div{padding:12px 16px;border-radius:8px;background:var(--soft)}#warn .w{background:var(--warn);color:var(--warnink)}#warn .p{background:var(--badbg);color:var(--bad)}
+#warn strong{display:block}#warn ul{margin:4px 0 0;padding-left:20px}
+.pick{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.pick button{min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:7px;padding:6px 12px;font:15px inherit;font-family:inherit;cursor:pointer}
+.pick button[aria-pressed=true]{background:var(--act);color:var(--on);border-color:var(--act);font-weight:600}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:8px}
+#file{font-size:14px;overflow-wrap:anywhere;margin:0 0 14px}
+#msg{min-height:1.5em;margin:0 0 6px;font-weight:600}
+#plate{max-width:980px;margin:auto;overflow-x:auto}#cv{display:block;width:100%;min-width:600px;border-radius:4px;box-shadow:0 2px 14px #0003}
+.pt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;align-items:end;padding:12px 0;border-top:1px solid var(--line)}.pt>.w2{grid-column:1/-1;justify-self:start}.pt .chips{grid-column:1/-1}
+.kit{margin-bottom:16px}
+@media(max-width:520px){[role=tab]{padding:8px 6px;font-size:15px}}
+/* Aperçu : toujours une feuille blanche, quel que soit le thème */
+#wrap{container-type:inline-size;max-width:794px;margin:auto}
+#paper{--pt:max(calc(100cqw / 595.3),1.12px);background:#fff;color:#000;font-family:Calibri,Carlito,"Segoe UI",sans-serif;font-size:calc(10.5*var(--pt));line-height:1.22;padding:calc(45*var(--pt)) calc(50*var(--pt));box-shadow:0 2px 14px #0003}
+@media(max-width:600px){#paper{padding:22px 16px}}
+#paper p{margin:0}
+#paper table{border-collapse:collapse;width:100%}
+#paper .c{text-align:center}
+#paper h3{color:#0b5345;font-size:calc(11*var(--pt));margin:calc(11*var(--pt)) 0 calc(5*var(--pt));line-height:1.22}
+#paper h3.r{border-bottom:1px solid #0b5345}
+#paper .id td{padding:0 6px calc(1.8*var(--pt)) 0;vertical-align:top;color:#333}#paper .id td:first-child{font-weight:700;color:#000;width:31%}
+#paper .bu{padding-left:calc(14*var(--pt));text-indent:calc(-11*var(--pt));margin-bottom:calc(3*var(--pt))}#paper .bu i{color:#0b5345;font-weight:700;font-style:normal;margin-right:calc(6*var(--pt))}
+#paper .rt td,#paper .rt th{border:1px solid #aaa;padding:calc(3*var(--pt)) calc(5*var(--pt));text-align:inherit}
+#paper .rt th{background:#0b5345;color:#fff}
+#paper .end{display:grid;grid-template-columns:56% 44%;margin-top:calc(15*var(--pt))}
+#paper .box{border:1px solid #aaa;height:calc(75*var(--pt));margin-top:4px}
+</style>
+</head>
+<body data-pane="form">
+<header>
+<div class="top"><h1>Comptes-rendus TRUPCR</h1><button class="b" id="mode"></button></div>
+<p>Vos saisies restent dans cette page.</p>
+<div role="tablist" aria-label="Kit">
+<button role="tab" id="tab-aml" data-tab="aml" aria-controls="form">AML</button>
+<button role="tab" id="tab-jak" data-tab="jak" aria-controls="form">JAK2</button>
+<button role="tab" id="tab-bcr" data-tab="bcr" aria-controls="form">BCR-ABL1</button>
+<button role="tab" id="tab-plq" data-tab="plq" aria-controls="form">Plaque</button>
+</div>
+</header>
+<main>
+<div id="form" role="tabpanel"></div>
+<div id="view">
+<div id="bar"><div id="pick" class="pick" hidden></div>
+<div class="acts"><button class="b main" id="dl">Télécharger le Word</button><button class="b" id="all" hidden></button><button class="b" id="pdf" hidden>PDF à imprimer</button></div>
+<p id="msg" role="status"></p>
+<p id="file"></p></div>
+<div id="wrap"><article id="paper" aria-label="Aperçu du compte-rendu"></article></div>
+<div id="plate" tabindex="0" role="region" aria-label="Plan de plaque" hidden><canvas id="cv" role="img"></canvas></div>
+</div>
+</main>
+<footer><p><em>Cet outil n'est ni validé ni certifié pour un usage diagnostique. Utilisez-le à vos propres risques : l'interprétation, les alertes et les plans de plaque peuvent se tromper. Vérifiez chaque valeur, relisez le compte-rendu avant de le signer et contrôlez le plan avant de pipeter. La décision revient au biologiste.</em></p></footer>
+<nav id="panes" aria-label="Affichage"><button class="b" id="pf">Saisie</button><button class="b" id="pv">Aperçu Word</button></nav>
+<script>
+{
+/* ====================================================================
+   1. TEXTES ET SEUILS : c'est ici qu'on modifie une formulation.
+   ==================================================================== */
+const DOTS='……………………';
+const AML="TruPCR® AML Panel Kit (3B BlackBio Dx Ltd., réf. 3B1401/3B1402, version 3.0)";
+const CFX="Amplification réalisée sur système de PCR en temps réel CFX Opus 96 (Bio-Rad).";
+const EXT_ARN="Extraction de l'ARN total réalisée à l'aide d'un kit commercial Invitrogen.";
+const EXT_ADN="Extraction de l'ADN génomique réalisée à l'aide d'un kit commercial Invitrogen.";
+const RT="Rétrotranscription (RT) de l'ARN du patient en ADN complémentaire (ADNc).";
+const SEUILS_ARN="Analyse des courbes d'amplification et des valeurs de Ct selon les critères d'interprétation du fabricant (seuil de positivité : Ct ≤ 34 cycles ; contrôle qualité ABL1 : Ct ≤ 27 cycles).";
+const COR="Résultat qualitatif, à corréler avec les données cliniques, cytogénétiques et morphologiques du patient.";
+const CORI="Résultat qualitatif, à corréler impérativement avec les données cliniques, cytogénétiques et morphologiques du patient.";
+
+/* Cibles du panel AML. type : arn (Ct ≤ 34, ABL1), adn (ΔCt, REF) ou gel (FLT3-ITD). */
+const T={
+ 'PML-RARA':{type:'arn',file:'PML-RARA',sub:'Recherche de la translocation PML-RARA — t(15;17)',det:'la fusion PML-RARA',vise:'la fusion PML-RARA (points de cassure BCR1/BCR2/BCR3) avec',row:'PML-RARA (t(15;17))',
+  neg:"Absence de détection de la translocation PML-RARA t(15;17) dans l'échantillon analysé. "+COR,
+  pos:()=>"Présence du transcrit de fusion PML-RARA t(15;17) dans l'échantillon analysé, en faveur d'une leucémie aiguë promyélocytaire (LAM3). "+COR},
+ 'AML1-ETO':{type:'arn',file:'AML1-ETO',sub:'Recherche du transcrit de fusion AML1-ETO (RUNX1-RUNX1T1) — t(8;21)(q22;q22)',det:'la fusion AML1-ETO (RUNX1-RUNX1T1)',vise:'la fusion RUNX1-RUNX1T1 avec',row:'AML1-ETO (t(8;21))',
+  neg:"Absence de détection du transcrit de fusion AML1-ETO (RUNX1-RUNX1T1) — t(8;21) dans l'échantillon analysé. "+COR,
+  pos:()=>"Présence du transcrit de fusion AML1-ETO (RUNX1-RUNX1T1) — t(8;21) dans l'échantillon analysé. "+COR},
+ 'CBFB-MYH11':{type:'arn',file:'CBFB-MYH11',sub:'Recherche du transcrit de fusion CBFB-MYH11 — inv(16)(p13;q22) / t(16;16)(p13;q22)',det:'la fusion CBFB-MYH11',vise:'les transcrits de fusion CBFB-MYH11 de types A, D et E, avec',row:'CBFB-MYH11 (inv(16) / t(16;16))',
+  neg:"Absence de détection du transcrit de fusion CBFB-MYH11 (types A, D et E), associé à l'inv(16)(p13;q22) / t(16;16)(p13;q22), dans l'échantillon analysé. "+CORI,
+  pos:()=>"Présence du transcrit de fusion CBFB-MYH11, associé à l'inv(16)(p13;q22) / t(16;16)(p13;q22), dans l'échantillon analysé. "+CORI},
+ 'BCR-ABL1 Major':{type:'arn',file:'BCR-ABL1 MAJOR',sub:'Recherche de la translocation BCR-ABL1 — transcrit Major (p210) — t(9;22)',det:'la fusion BCR-ABL1',vise:'la fusion BCR-ABL1 Major (transcrits e13a2/e14a2, p210) avec',row:'BCR-ABL1 Major (p210, e13a2/e14a2)',
+  neg:"Absence de détection du transcrit BCR-ABL1 Major (p210, e13a2/e14a2) dans l'échantillon analysé. "+CORI,
+  pos:c=>"Présence du transcrit BCR-ABL1 Major (p210, e13a2/e14a2) dans l'échantillon analysé"+ctxPh(c)+". "+CORI},
+ 'BCR-ABL1 Minor':{type:'arn',file:'BCR-ABL1 MINOR',sub:'Recherche de la translocation BCR-ABL1 — transcrit Minor (p190) — t(9;22)',det:'la fusion BCR-ABL1',vise:'la fusion BCR-ABL1 Minor (transcrit e1a2, p190) avec',row:'BCR-ABL1 Minor (p190, e1a2)',
+  neg:"Absence de détection du transcrit BCR-ABL1 Minor (p190, e1a2) dans l'échantillon analysé. "+CORI,
+  pos:c=>"Présence du transcrit BCR-ABL1 Minor (p190, e1a2) dans l'échantillon analysé"+ctxPh(c)+". "+CORI},
+ 'NPM1':{type:'adn',file:'NPM1',cut:620,low:600,sub:'Recherche de mutation du gène NPM1 (exon 12)',row:'NPM1',
+  tech:["Détection de la mutation NPM1 par PCR quantitative en temps réel à l'aide du kit "+AML+", avec contrôle interne de référence (REF).",
+   "Interprétation par la méthode du ΔCt : ΔCt = Ct (NPM1) − Ct (REF). Validation de l'échantillon si Ct (REF) < 29 ; mutation considérée présente si ΔCt ≤ 6,0–6,2 selon les critères du fabricant."],
+  neg:()=>"Absence de détection de mutation du gène NPM1 dans l'échantillon analysé. "+COR,
+  pos:()=>"Présence d'une mutation du gène NPM1 dans l'échantillon analysé. "+COR},
+ 'FLT3-ITD':{type:'gel',file:'FLT3-ITD',sub:'Recherche de la duplication interne en tandem du gène FLT3 (FLT3-ITD)'},
+ 'FLT3-TKD':adn('FLT3-TKD (D835/I836)','FLT3-TKD',720,700),
+ 'C-KIT D816V':adn('C-KIT D816V','C-KIT D816V',800,750),
+ 'RBM15-MKL1':rare('RBM15-MKL1','t(1;22)(p13;q13)','t(1;22)'),
+ 'DEK-CAN':rare('DEK-CAN','t(6;9)(p22.3;q34.1)','t(6;9)'),
+ 'SET-CAN':rare('SET-CAN','del(9)(q34.11q34.13) / t(9;9)(q34;q34)','del(9q34) / t(9;9)')
+};
+function rare(n,long,short){return{type:'arn',file:n,sub:`Recherche du transcrit de fusion ${n} — ${long}`,det:'la fusion '+n,vise:`le transcrit de fusion ${n} avec`,row:`${n} (${short})`,
+ neg:`Absence de détection du transcrit de fusion ${n} — ${short} dans l'échantillon analysé. ${COR}`,
+ pos:()=>`Présence du transcrit de fusion ${n} — ${short} dans l'échantillon analysé. ${COR}`}}
+function adn(n,file,cut,low){return{type:'adn',file,cut,low,sub:'Recherche de la mutation '+n,row:n,
+ tech:[`Recherche de la mutation ${n} par PCR quantitative en temps réel allèle-spécifique à l'aide du kit ${AML}, avec contrôle interne de référence REF (Tube 13).`,
+  `Interprétation par la méthode du ΔCt selon les critères du fabricant : ΔCt = Ct (tube mutation) − Ct (REF) ; validité de l'échantillon si Ct REF < 29 ; seuil de positivité : ΔCt ≤ ${dec(cut,1)}.`],
+ neg:d=>`Absence de détection de la mutation ${n} dans l'échantillon analysé${d!=null&&d>cut?` (ΔCt = ${dec(d)}, supérieur au seuil de positivité de ${dec(cut,1)})`:''}. ${COR}`,
+ pos:()=>`Présence de la mutation ${n} dans l'échantillon analysé. ${COR}`}}
+const BCR=[
+ {k:'major',n:'Major',row:'BCR-ABL1 Major (p210, e13a2/e14a2)',long:'Major (p210, e13a2/e14a2)',short:'Major (p210)'},
+ {k:'minor',n:'Minor',row:'BCR-ABL1 Minor (p190, e1a2)',long:'Minor (p190, e1a2)',short:'Minor (p190)'},
+ {k:'micro',n:'Micro',row:'BCR-ABL1 Micro (p230, e19a2)',long:'Micro (p230, e19a2)',short:'Micro (p230)'}];
+
+/* Contexte clinique repris dans une conclusion BCR-ABL1 positive */
+function maladie(c){
+ const s=/suspicion/i.test(c)?'suspicion de ':'';
+ if(/\bLMC\b|my[ée]lo[iï]de chronique/i.test(c))return[s+'leucémie myéloïde chronique (LMC)',"en faveur d'une LMC BCR-ABL1 positive"];
+ if(/\bLAL[ -]?B\b|lymphoblastique (aigu[ëe] )?B\b/i.test(c))return[s+'leucémie aiguë lymphoblastique B (LAL B)','compatible avec une LAL B Philadelphie positive (Ph+)'];
+ if(/\bLAL[ -]?T\b/i.test(c))return null;
+ if(/\bLAL\b|lymphoblastique/i.test(c))return[s+'leucémie aiguë lymphoblastique (LAL)','compatible avec une LAL Philadelphie positive (Ph+)'];
+ return null}
+function ctxPh(c){const m=maladie(c);return m?`, dans un contexte de ${m[0]}, ${m[1]}`:''}
+
+const CTX=['Suspicion de leucémie aiguë','Suspicion de leucémie aiguë myéloïde (LAM)','Leucémie aiguë myéloïde (LAM)','Suspicion de leucémie aiguë promyélocytaire (LAM3)','Leucémie aiguë (LA) sans précision','LMC','Suspicion de LMC','LAL','LAL B','Suspicion de LAL B','Suspicion de syndrome myéloprolifératif'];
+
+/* ====================================================================
+   2. ÉTAT ET OUTILS
+   ==================================================================== */
+const $=i=>document.getElementById(i);
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+const fresh=tab=>({tab:tab||'aml',
+ p:{nom:'',prenom:'',dossier:'',ip:'',date:'',nature:'',autre:'',ctx:''},hide:{},valid:today(),
+ lab:{aml:'Indication',jak:'Indication',bcr:'Contexte'},
+ sel:[],act:'',v:{},c:{},grp:true,pl:null}); /* v : résultats saisis ; c : conclusions modifiées à la main */
+let S=fresh();
+/* Les Ct sont manipulés en centièmes entiers : ce qui est affiché est ce qui est comparé au seuil. */
+function dec(n,d=2){return(n/100).toFixed(d).replace('.',',')}
+function ct(k){const o=S.v[k]||{};return o.nd?{nd:true}:num(o.ct)}
+function num(s){const t=(s||'').trim();if(!t)return{none:true};if(/^(n\/?[ad]|-+|non d[ée]tect[ée])$/i.test(t))return{nd:true};
+ if(!/^\d{1,2}([.,]\d+)?$/.test(t))return{none:true,err:true};
+ const n=Math.round(parseFloat(t.replace(',','.'))*100);return n<100||n>5000?{none:true,err:true}:{n}}
+const man=k=>(S.v[k]||{}).m||'';
+const frd=(d,s)=>d?d.split('-').reverse().join(s):'';
+const P='Positif',N='Négatif',NI='Non interprétable';
+const G='1E7B45',R='B03A2E',K='000000';
+const col=v=>v===P?R:v===N?G:K;
+const et=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' et '+a.at(-1);
+
+/* ====================================================================
+   3. INTERPRÉTATION : chaque fonction renvoie le contenu d'un compte-rendu
+   ==================================================================== */
+const need=(r,k,x,name)=>{if(x.none)r.miss.push([k,x.err?`${name} : valeur de Ct non reconnue (exemple : 25,94)`:`${name} : entrez le Ct ou cochez « Non détecté »`])};
+function abl(r,k){const x=ct(k);need(r,k,x,'ABL1');x.ok=!x.none&&!x.nd&&x.n<=2700;x.t=x.none?DOTS:x.nd?'Non détecté':dec(x.n);
+ if(x.n&&x.n>2700&&x.n<=2750)r.warn.push('ABL1 est juste au-dessus du seuil de 27.');return x}
+function ablRow(a,anyPos){return a.none?['ABL1 (contrôle qualité)',0,DOTS,'À compléter',K]:a.ok?['ABL1 (contrôle qualité)',0,a.t,'Satisfaisant (Ct ≤ 27)',G]
+ :a.nd?['ABL1 (contrôle qualité)',0,a.t,'Non conforme',R]:anyPos?['ABL1 (contrôle qualité)',0,a.t,'Amplifié (Ct > 27)',K]:['ABL1 (contrôle qualité)',0,a.t,'Non conforme (Ct > 27)',R]}
+const ablKo=a=>a.nd?"Le contrôle qualité ABL1 n'a pas amplifié, ce qui ne permet pas de valider l'échantillon.":"Le contrôle qualité ABL1 dépasse le seuil de validité du kit (Ct ≤ 27), ce qui indique un ARN de qualité ou de quantité insuffisante.";
+/* Verdict d'un transcrit : seuil 34, avec choix manuel prioritaire */
+function arn(r,k,name,a){const x=ct(k),m=man(k);if(!m)need(r,k,x,name);
+ x.auto=x.none||a.none?'':x.n<=3400?P:a.ok?N:NI;x.v=m||x.auto;
+ if(m&&x.auto&&m!==x.auto)r.warn.push(`${name} : vous avez choisi « ${m} », alors que le calcul donne « ${x.auto} ».`);
+ if(m&&x.none)r.warn.push(`${name} : Ct absent, des pointillés seront imprimés.`);
+ if(x.n&&Math.abs(x.n-3400)<=100)r.warn.push(`${name} : Ct à moins d'un cycle du seuil de 34, vérifiez la forme de la courbe.`);
+ if(x.n&&x.n<1000)r.warn.push(`${name} : Ct anormalement précoce (${dec(x.n)}).`);
+ if(x.v===P&&!a.ok&&!a.none)r.warn.push('ABL1 hors seuil avec un signal positif : la ligne ABL1 indique « '+(a.nd?'Non conforme':'Amplifié (Ct > 27)')+' ».');
+ return x}
+const verdict=(r,v)=>{r.v=v;r.verdict={[P]:'POSITIF',[N]:'NÉGATIF',[NI]:'RÉSULTAT NON INTERPRÉTABLE'}[v]||'À COMPLÉTER';r.vc=v===N?G:v?R:K};
+const base=(id,file,o)=>({id,file,warn:[],miss:[],bad:[],head:['Marqueur','Ct obtenu','Interprétation'],rtype:'RTQPCR',...o});
+
+function repArn(id){const d=T[id],r=base(id,d.file,{lay:'A',sub:d.sub});const a=abl(r,'abl'),x=arn(r,id,id,a);verdict(r,x.v);
+ r.tech=[EXT_ARN,RT,`Détection de ${d.det} par PCR quantitative en temps réel à l'aide du kit ${AML}, ciblant spécifiquement ${d.vise} contrôle qualité interne ABL1.`,CFX,SEUILS_ARN];
+ const t=x.none?DOTS:x.nd?"Absent (pas d'amplification)":x.n>3400&&x.v!==P?"Absent (pas d'amplification avant le 34e cycle)":dec(x.n);
+ r.rows=[ablRow(a,x.v===P),[d.row,1,t,x.v||'À compléter',col(x.v)]];
+ r.auto=x.v===P?d.pos(S.p.ctx):x.v===N?d.neg:x.v===NI?niArn(a,x.n<=3400,id):'';return r}
+function niArn(a,signal,name){return(a.ok?'':ablKo(a)+' ')+(signal?"Le signal obtenu ne permet pas de conclure. ":`Aucun signal ${name} n'a été obtenu en deçà du seuil de positivité (Ct ≤ 34), mais cette absence de signal ne permet pas d'exclure la présence d'un transcrit de fusion. `)+"Un nouveau prélèvement est souhaité afin de refaire l'analyse."}
+
+/* Mutations ADN et JAK2 : ΔCt = Ct cible − Ct référence ; sans amplification, Ct = 40 (notice) */
+function delta(r,k,name,ref,refOk,cut,low){const x=ct(k),m=man(k);if(!m)need(r,k,x,name);
+ if(!x.none&&ref.n)x.d=(x.nd?4000:x.n)-ref.n;
+ x.auto=x.none||ref.none?'':!refOk?NI:x.d<=cut?P:N;x.v=m||x.auto;
+ if(m&&x.auto&&m!==x.auto)r.warn.push(`${name} : vous avez choisi « ${m} », alors que le calcul donne « ${x.auto} ».`);
+ if(m&&x.none)r.warn.push(`${name} : Ct absent, des pointillés seront imprimés.`);
+ if(x.d!=null&&refOk&&x.d>=low-50&&x.d<=cut+50)r.warn.push(`${name} : ΔCt = ${dec(x.d)}, à moins de 0,5 du seuil`+(low!==cut?" (zone grise de la notice : refaire avec 3 fois plus d'ADN).":'. Une répétition est prudente avant de rendre le résultat.'));
+ return x}
+const REFAIRE="ce qui ne permet pas de valider l'échantillon. L'analyse est à refaire, sur un nouveau prélèvement si nécessaire.";
+const refRow=(f,ok)=>['REF (contrôle interne)',0,f.none?DOTS:f.nd?'Non détecté':dec(f.n),f.none?'À compléter':ok?'Satisfaisant (Ct < 29)':f.nd?'Non conforme':'Non conforme (Ct ≥ 29)',f.none?K:ok?G:R];
+const adnRow=(d,x)=>[d.row,1,x.none?DOTS:x.nd?"Absent (pas d'amplification)":dec(x.n)+(x.d!=null?` (ΔCt = ${dec(x.d)})`:''),x.v||'À compléter',col(x.v)];
+const adnKo=(f,ok)=>ok?"Le signal obtenu ne permet pas de conclure. L'analyse est à refaire.":'Le contrôle interne de référence (REF) '+(f.nd?"n'a pas amplifié, ":"dépasse le seuil de validité du kit (Ct < 29), ")+REFAIRE;
+function repAdn(id){const d=T[id],r=base(id,d.file,{lay:'J',sub:d.sub});const f=ct('ref');need(r,'ref',f,'REF');const ok=!!f.n&&f.n<2900;
+ const x=delta(r,id,id,f,ok,d.cut,d.low);verdict(r,x.v);r.tech=[EXT_ADN,d.tech[0],CFX,d.tech[1]];
+ r.rows=[refRow(f,ok),adnRow(d,x)];
+ r.auto=x.v===P?d.pos():x.v===N?d.neg(x.nd?null:x.d):x.v===NI?adnKo(f,ok):'';return r}
+
+function repGel(id){const d=T[id],r=base(id,d.file,{lay:'F',sub:d.sub,rtype:'PCR'});const o=S.v[id]||{},c=o.ctl||'',b=o.band||'';
+ if(!c)r.miss.push(['ctl','Contrôle C : indiquez s\'il est conforme']);if(!b)r.miss.push(['band','FLT3-ITD : indiquez les bandes du patient']);
+ const v=!c||!b?'':c==='ko'?NI:b==='wt'?N:P;verdict(r,v);r.head=['Marqueur','Résultat (électrophorèse)','Interprétation'];
+ r.tech=[EXT_ADN,`Recherche de la FLT3-ITD par PCR conventionnelle à l'aide du kit ${AML}, avec contrôle de type sauvage (Control C) et contrôle négatif.`,"Analyse des produits d'amplification par électrophorèse sur gel d'agarose.","Interprétation selon les critères du fabricant : bande unique à 330 pb = profil sauvage (négatif) ; présence d'une ou plusieurs bandes de taille supérieure à 330 pb = FLT3-ITD positif (détection des ITD de 20 à 500 pb)."];
+ r.rows=[['Contrôle C (type sauvage)',0,c==='ok'?'Bande unique à 330 pb':c?'Profil attendu non obtenu':DOTS,c==='ok'?'Conforme':c?'Non conforme':'À compléter',c==='ok'?G:c?R:K],
+  ['FLT3-ITD',1,{wt:'Bande unique à 330 pb (absence de bande > 330 pb)',both:'Bande à 330 pb et bande(s) > 330 pb',itd:'Bande(s) > 330 pb (absence de bande à 330 pb)'}[b]||DOTS,v||'À compléter',col(v)]];
+ r.auto=v===N?"Absence de détection de duplication interne en tandem du gène FLT3 (FLT3-ITD) dans l'échantillon analysé (profil sauvage). "+COR
+  :v===P?"Présence d'une duplication interne en tandem du gène FLT3 (FLT3-ITD) dans l'échantillon analysé. "+COR
+  :v?"Le contrôle de type sauvage (Contrôle C) n'est pas conforme, ce qui ne permet pas d'interpréter le résultat. L'analyse est à refaire.":'';return r}
+
+function repJak(){const r=base('JAK2','JAK2 V617F',{lay:'J',sub:'Recherche de la mutation JAK2 V617F (c.1849G>T)'});
+ const f=ct('jref');need(r,'jref',f,'Référence (HEX)');const ok=!!f.n&&f.n>=1500&&f.n<=2800,x=delta(r,'jak','JAK2 V617F (FAM)',f,ok,940,940);verdict(r,x.v);
+ r.tech=[EXT_ADN,"Recherche de la mutation JAK2 V617F (c.1849G>T, exon 14) par PCR allèle-spécifique en temps réel à l'aide du kit TRUPCR® JAK2 Kit (3B BlackBio Dx Ltd., réf. 3B1246/3B1247, Issue 2.0) : détection de l'allèle muté (canal FAM) et d'une séquence de référence (canal VIC/HEX), avec contrôle positif et contrôle négatif (NTC).","Amplification réalisée sur thermocycleur CFX Opus 96 (Bio-Rad).","Interprétation par la méthode du ΔCt = Ct (FAM, allèle muté) − Ct (VIC/HEX, référence) : référence valide si 15 ≤ Ct ≤ 28 ; mutation détectée si ΔCt ≤ 9,4."];
+ const it=x.v===N&&x.d>940&&!x.nd?'Négatif (ΔCt > 9,4)':x.v===P&&x.d<=940?'Positif (ΔCt ≤ 9,4)':x.v||'À compléter';
+ r.rows=[['Référence (contrôle interne, HEX)',0,f.none?DOTS:f.nd?'Non détecté':dec(f.n),f.none?'À compléter':ok?'Satisfaisant (15 ≤ Ct ≤ 28)':f.nd?'Non conforme':'Non conforme ('+(f.n<1500?'Ct < 15':'Ct > 28')+')',f.none?K:ok?G:R],
+  ['JAK2 V617F (allèle muté, FAM)',1,x.none?DOTS:x.nd?'Non détecté':dec(x.n)+(x.d!=null?` (ΔCt = ${dec(x.d)})`:''),it,col(x.v)]];
+ r.auto=x.v===N?"Absence de détection de la mutation JAK2 V617F dans l'échantillon analysé, dans les limites de sensibilité de la technique. Ce résultat n'exclut pas la présence d'autres anomalies du gène JAK2 (notamment de l'exon 12) non explorées par cette technique. "+COR
+  :x.v===P?"Présence de la mutation JAK2 V617F dans l'échantillon analysé. "+COR
+  :x.v?(ok?"Le signal obtenu ne permet pas de conclure. L'analyse est à refaire.":f.nd?"La référence (contrôle interne) n'a pas amplifié, "+REFAIRE:"La référence (contrôle interne) est en dehors de l'intervalle de validité du kit (15 ≤ Ct ≤ 28), "+REFAIRE):'';return r}
+
+function repBcr(){const r=base('BCR','BCR-ABL1',{lay:'A',sub:'Recherche de la translocation BCR-ABL1 — transcrits Major (p210), Minor (p190) et Micro (p230) — t(9;22)'});
+ const a=abl(r,'babl'),xs=BCR.map(b=>({...b,...arn(r,b.k,b.n,a)}));r.warn=[...new Set(r.warn)];
+ const pos=xs.filter(x=>x.v===P),neg=xs.filter(x=>x.v===N),ni=xs.filter(x=>x.v===NI);
+ verdict(r,xs.some(x=>!x.v)?'':pos.length?P:ni.length?NI:N);
+ if(pos.length>1)r.warn.push("Plusieurs transcrits positifs : une forte charge Major peut amplifier tardivement dans le tube Minor, et Micro dans le tube Major (notice). Le tube qui amplifie nettement le plus tôt signe le transcrit.");
+ r.tech=[EXT_ARN,RT,"Détection de la fusion BCR-ABL1 par PCR en temps réel à l'aide du kit TRUPCR® BCR-ABL1 Qualitative Kit (3B BlackBio Dx Ltd., réf. 3B1205/3B1206, version 1.0), ciblant les transcrits BCR-ABL1 Major (e13a2/e14a2, p210), Minor (e1a2, p190) et Micro (e19a2, p230), avec contrôle qualité interne ABL1.",CFX,SEUILS_ARN];
+ r.rows=[ablRow(a,pos.length>0),...xs.map(x=>[x.row,1,x.none?DOTS:x.nd?'Non détecté':dec(x.n),x.v||'À compléter',col(x.v)])];
+ const s=q=>q.length>1?'s':'',m=maladie(S.p.ctx);
+ r.auto=r.v===P?`Présence d${pos.length>1?'es':'u'} transcrit${s(pos)} de fusion BCR-ABL1 ${et(pos.map(x=>x.long))} dans l'échantillon analysé. `
+   +(neg.length?`Absence de détection d${neg.length>1?'es':'u'} transcrit${s(neg)} BCR-ABL1 ${et(neg.map(x=>x.short))}. `:'')
+   +(ni.length?`Résultat non interprétable pour ${et(ni.map(x=>x.short))}. `:'')+(m?`Dans un contexte de ${m[0]}, ce résultat est ${m[1]}. `:'')+CORI
+  :r.v===N?"Absence de détection des transcrits de fusion BCR-ABL1 Major (p210), Minor (p190) et Micro (p230) dans l'échantillon analysé"+(a.ok?', avec un contrôle qualité ABL1 satisfaisant':'')+". Ce résultat n'exclut pas la présence de transcrits à un taux inférieur au seuil de détection de la technique, ni celle de transcrits de fusion atypiques non ciblés par le kit. "+CORI
+  :r.v===NI?niArn(a,ni.some(x=>x.n<=3400),'BCR-ABL1 Major (p210), Minor (p190) ou Micro (p230)'):'';return r}
+
+/* Contrôles de la plaque. Les alertes restent sur le site, jamais dans le Word.
+   Intervalles du témoin positif : notices AML (20 ± 4), BCR-ABL1 (18 ± 4), JAK2 (17 à 24). */
+const PC={arn:[1600,2400],adn:[1600,2400],bcr:[1400,2200],jak:[1700,2400]};
+function qc(r,k,name,kind,pos){const o=S.v[k]||{},n=num(o.ntc),p=num(o.pc),x=ct(k),[lo,hi]=PC[kind],rna=kind==='arn'||kind==='bcr',lim=rna?3400:3500;
+ if(n.err||p.err)r.miss.push(['q-'+k+(n.err?'-ntc':'-pc'),`${name} : valeur de contrôle non reconnue`]);
+ const flip=n.n&&n.n<=2600&&(p.nd||p.n>3000);
+ if(flip)r.bad.push(`${name} : le NTC amplifie tôt (${dec(n.n)}) et le témoin positif non. Les deux puits semblent inversés, vérifiez le plan de plaque.`);
+ else{
+  if(n.n&&n.n<1000)r.bad.push(`${name} : NTC à ${dec(n.n)}, trop précoce pour une vraie amplification. Vérifiez le seuil et la ligne de base dans CFX Manager.`);
+  else if(n.n&&n.n<=lim)r.bad.push(`${name} : le NTC amplifie à ${dec(n.n)}. Contamination probable, `+(rna?'la série est à refaire si la courbe est une vraie sigmoïde.':"et la notice ne permet alors pas d'analyser les échantillons."));
+  else if(n.n)r.warn.push(`${name} : signal tardif dans le NTC (${dec(n.n)}). Une courbe droite évoque une dérive, une sigmoïde une contamination.`);
+  if(p.nd)r.bad.push(`${name} : le témoin positif n'a pas amplifié, un résultat négatif n'est pas fiable.`);
+  else if(p.n&&p.n<1000)r.bad.push(`${name} : témoin positif à ${dec(p.n)}, trop précoce pour une vraie amplification. Vérifiez le seuil et la ligne de base dans CFX Manager.`);
+  else if(p.n&&(p.n<lo||p.n>hi))r.warn.push(`${name} : témoin positif à ${dec(p.n)}, hors de l'intervalle attendu (${lo/100} à ${hi/100}).`)}
+ if(pos&&x.n&&n.n&&!flip&&n.n<=x.n+300)r.bad.push(`${name} : le signal positif du patient (${dec(x.n)}) n'est pas nettement plus précoce que celui du NTC (${dec(n.n)}).`);
+ return n.none||p.none?name:''}
+/* Comptes-rendus groupés du panel AML : tous les transcrits (ARN) ensemble, toutes les mutations (ADN) ensemble */
+const nm=i=>T[i].row.replace(/ \((.*)\)$/,(m,x)=>/^(t|inv|del)\(/.test(x)?' '+x:m);
+const ou=a=>et(a).replace(/ et (?!.* et )/,' ou ');
+const gfile=(l,all)=>l.length>4?all:l.map(i=>T[i].file).join(' ').replace('BCR-ABL1 MAJOR BCR-ABL1 MINOR','BCR-ABL1 MAJOR MINOR');
+const tri=(r,l,xs)=>{const f=v=>l.filter((_,i)=>xs[i].v===v),pos=f(P),neg=f(N),ni=f(NI);verdict(r,xs.some(x=>!x.v)?'':pos.length?P:ni.length?NI:N);return[pos,neg,ni]};
+function repArnG(l){const r=base('ARN',gfile(l,'TRANSCRITS DE FUSION AML'),{lay:'A'});const a=abl(r,'abl'),xs=l.map(i=>arn(r,i,i,a)),[pos,neg,ni]=tri(r,l,xs),big=l.length>4,nl=q=>et(big?q:q.map(nm)),bcr=l.every(i=>/^BCR/.test(i)),s=q=>q.length>1?'s':'';
+ r.sub=bcr?'Recherche de la translocation BCR-ABL1 — transcrits Major (p210) et Minor (p190) — t(9;22)':'Recherche des transcrits de fusion '+et(l);
+ r.tech=[EXT_ARN,RT,`Détection des transcrits de fusion par PCR quantitative en temps réel à l'aide du kit ${AML}, ciblant spécifiquement ${nl(l)}, avec contrôle qualité interne ABL1.`,CFX,SEUILS_ARN];
+ r.big=big;r.rows=[ablRow(a,pos.length>0),...l.map((i,j)=>{const x=xs[j];return[T[i].row,1,x.none?DOTS:x.nd?big?'Non détecté':"Absent (pas d'amplification)":x.n>3400&&x.v!==P?big?dec(x.n)+' (> 34)':"Absent (pas d'amplification avant le 34e cycle)":dec(x.n),x.v||'À compléter',col(x.v)]})];
+ const m=pos.some(i=>/^BCR/.test(i))?maladie(S.p.ctx):null;
+ r.auto=r.v===P?`Présence d${s(pos)?'es':'u'} transcrit${s(pos)} de fusion ${nl(pos)} dans l'échantillon analysé${pos.length===1&&pos[0]==='PML-RARA'?", en faveur d'une leucémie aiguë promyélocytaire (LAM3)":''}. `
+   +(m?`Dans un contexte de ${m[0]}, ce résultat est ${m[1]}. `:'')
+   +(neg.length?`Absence de détection d${s(neg)?'es':'u'} transcrit${s(neg)} de fusion ${nl(neg)}. `:'')+(ni.length?`Résultat non interprétable pour ${et(ni)}. `:'')+CORI
+  :r.v===N?`Absence de détection des transcrits de fusion ${nl(l)} dans l'échantillon analysé. ${CORI}`
+  :r.v===NI?(neg.length?`Absence de détection d${s(neg)?'es':'u'} transcrit${s(neg)} de fusion ${nl(neg)}. Résultat non interprétable pour ${et(ni)}. `:'')+niArn(a,xs.some(x=>x.v===NI&&x.n<=3400),big?'de fusion':ou(ni)):'';return r}
+function repAdnG(l){const r=base('ADN',gfile(l,'MUTATIONS AML'),{lay:'J',sub:'Recherche des mutations '+et(l.map(i=>i==='NPM1'?'NPM1 (exon 12)':i))});
+ const f=ct('ref');need(r,'ref',f,'REF');const ok=!!f.n&&f.n<2900,xs=l.map(i=>delta(r,i,i,f,ok,T[i].cut,T[i].low)),[pos,neg,ni]=tri(r,l,xs),n=q=>et(q.map(i=>T[i].row)),la=q=>q.length>1?'des mutations':'de la mutation';
+ r.tech=[EXT_ADN,`Recherche des mutations ${n(l)} par PCR quantitative en temps réel à l'aide du kit ${AML}, avec contrôle interne de référence REF (Tube 13).`,CFX,
+  `Interprétation par la méthode du ΔCt selon les critères du fabricant : ΔCt = Ct (tube mutation) − Ct (REF) ; validité de l'échantillon si Ct REF < 29 ; seuils de positivité : ${et(l.map(i=>`ΔCt ≤ ${i==='NPM1'?'6,0–6,2':dec(T[i].cut,1)} (${i})`))}.`];
+ r.rows=[refRow(f,ok),...l.map((i,j)=>adnRow(T[i],xs[j]))];
+ r.auto=r.v===P?`Présence ${la(pos)} ${n(pos)} dans l'échantillon analysé. `+(neg.length?`Absence de détection ${la(neg)} ${n(neg)}. `:'')+(ni.length?`Résultat non interprétable pour ${n(ni)}. `:'')+COR
+  :r.v===N?`Absence de détection des mutations ${n(l)} dans l'échantillon analysé. ${COR}`
+  :r.v===NI?(neg.length?`Absence de détection ${la(neg)} ${n(neg)}. Résultat non interprétable pour ${n(ni)}. `:'')+adnKo(f,ok):'';return r}
+const mem=id=>id==='ARN'||id==='ADN'?S.sel.filter(i=>T[i].type===id.toLowerCase()):T[id]?[id]:[];
+const lbl=id=>({ARN:'Transcrits (ARN)',ADN:'Mutations (ADN)',BCR:'BCR-ABL1'}[id]||id);
+const rep=id=>id==='ARN'?repArnG(mem(id)):id==='ADN'?repAdnG(mem(id)):id==='JAK2'?repJak():id==='BCR'?repBcr():{arn:repArn,adn:repAdn,gel:repGel}[T[id].type](id);
+function checks(r,id){let ks=[];const pv=i=>r.rows[i]?.[4]===R&&/^Positif/.test(r.rows[i][3]);
+ if(id==='JAK2')ks=[['jref','Référence HEX','jak',0],['jak','JAK2 FAM','jak',pv(1)]];
+ else if(id==='BCR'){ks=[['babl','ABL1','bcr',0],...BCR.map((b,i)=>[b.k,b.n,'bcr',pv(i+1)])];
+  if(pv(3))r.warn.push('Micro (p230) positif : transcrit très rare, une répétition est prudente.');
+  if(pv(2)&&!pv(1)&&/\bLMC\b|my[ée]lo[iï]de chronique/i.test(S.p.ctx))r.warn.push('Minor (p190) seul dans un contexte de LMC : inhabituel, à confirmer.')}
+ else if(id!=='FLT3-ITD'){const l=mem(id),t=T[l[0]].type;ks=[t==='arn'?['abl','ABL1','arn',0]:['ref','REF','adn',0],...l.map((i,j)=>[i,i,t,pv(j+1)])]}
+ const no=ks.map(k=>qc(r,...k)).filter(Boolean);
+ if(no.length)r.warn.push(`Contamination non vérifiée, NTC ou témoin positif non renseigné : ${no.join(', ')}.`);
+ const ms=mem(id);if(ms.length){const p=S.sel.filter(i=>rep(i).v===P),f=p.filter(i=>T[i].type==='arn');
+  if(f.length>1)r.bad.push(`Plusieurs transcrits de fusion positifs (${f.join(', ')}) : très inhabituel, pensez à une contamination ou à une inversion.`);
+  if(f.length&&p.includes('NPM1'))r.bad.push(`NPM1 et ${f.join(', ')} positifs ensemble : ces anomalies s'excluent presque toujours. À répéter ou à confirmer par une autre méthode.`);
+  if(ms.includes('PML-RARA')&&pv(ms.indexOf('PML-RARA')+1))r.warn.push('PML-RARA positif : urgence thérapeutique, prévenez le clinicien sans attendre le compte-rendu.')}}
+
+function report(id){
+ const r=rep(id);checks(r,id);
+ const p=S.p,up=s=>s.trim().toLocaleUpperCase('fr'),nat=p.nature==='autre'?p.autre:p.nature,l=S.lab[S.tab];
+ r.ids=[['nom','Nom :',up(p.nom)],['prenom','Prénom :',up(p.prenom)],['dossier','N° de dossier :',p.dossier.trim()],['ip','IP :',p.ip.trim()],['date','Date de prélèvement :',frd(p.date,'/')],['nature','Nature du prélèvement :',nat.trim()],['ctx',l+' :',p.ctx.trim()]]
+  .filter(x=>!S.hide[x[0]]);
+ const empty=r.ids.filter(x=>!x[2]).map(x=>x[1].replace(' :',''));
+ if(empty.length)r.warn.push('Pointillés imprimés pour : '+empty.join(', ')+'.');
+ r.ids=r.ids.map(x=>[x[1],x[2]||DOTS]);
+ r.t1='1. IDENTIFICATION DU PATIENT'+(S.hide.ctx?'':' ET '+l.toUpperCase());
+ r.date=S.valid?frd(S.valid,' / '):DOTS;
+ if(p.date&&S.valid&&p.date>S.valid)r.warn.push('La date de prélèvement est postérieure à la date de validation.');
+ const c=S.c[id];r.concl=c?c.t:r.auto;
+ if(c&&c.b!==r.auto)r.warn.unshift("Les résultats ont changé depuis que vous avez modifié la conclusion à la main. Relisez-la ou rétablissez le texte automatique.");
+ if(c&&!c.t.trim())r.miss.push(['concl','La conclusion est vide']);
+ const cx=S.hide.ctx?null:(p.ctx.match(/\b(LMC|LAL ?[BT]?|LAM ?[0-7]?|LAP|SMP|SMD|LA)(?![\wÀ-ÿ])/)||[])[0];
+ const cl=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9-]+/g,' ').trim();
+ r.name=[S.hide.dossier?'':cl(p.dossier),r.file,cl(up(p.nom)),cl(up(p.prenom)),cx&&cl(cx),r.rtype,{[P]:'POSITIF',[N]:'NEGATIF',[NI]:'NON INTERPRETABLE'}[r.v]].filter(Boolean).join(' ')+'.docx';
+ return r}
+
+/* ====================================================================
+   4. FICHIER WORD : mise en page reprise des comptes-rendus existants
+      A = ARN et BCR-ABL1, J = JAK2 et mutations ADN, F = FLT3-ITD
+   ==================================================================== */
+const L={
+ A:{z:21,lab:12,cr:60,sub:200,sec:[200,100,1],idw:[3000,7000],ida:30,num:1,w:[3800,2400,3800],jc:1,hdr:1,va:1,co:240,just:1,vw:[5800,4200],vz:K,ca:80,box:3600,exact:1},
+ J:{z:20,b0:1,lab:8,cr:40,sub:120,sec:[240,100,1],idw:[3200,6800],ida:40,ind:1,w:[3600,3400,2906],jc:2,hdr:1,va:1,ps:1,co:240,just:1,vw:[5600,4306],vz:'333333',da:0,ca:80,box:4106,vm:1,ba:0},
+ F:{z:21,b0:1,lab:12,cr:40,sub:120,sec:[240,120,0],idw:[3200,6800],ida:40,w:[3300,3400,3300],jc:0,ps:1,co:280,vw:[5500,4500],vz:'333333',da:80,ca:60,box:4200,ba:80}};
+const xe=s=>String(s).replace(/[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD]/g,'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const run=(t,z,c,b,i)=>`<w:r><w:rPr><w:rFonts w:ascii="Calibri" w:cs="Calibri" w:eastAsia="Calibri" w:hAnsi="Calibri"/>${b?'<w:b/><w:bCs/>':''}${i?'<w:i/><w:iCs/>':''}<w:color w:val="${c}"/><w:sz w:val="${z}"/><w:szCs w:val="${z}"/></w:rPr><w:t xml:space="preserve">${xe(t)}</w:t></w:r>`;
+const para=(runs,o={})=>{const pr=(o.num?'<w:pStyle w:val="ListParagraph"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>':'')+(o.line?`<w:pBdr><w:bottom w:val="single" w:color="0B5345" w:sz="${o.line[0]}" w:space="${o.line[1]}"/></w:pBdr>`:'')
+ +(o.a!=null||o.b!=null?`<w:spacing${o.a!=null?` w:after="${o.a}"`:''}${o.b!=null?` w:before="${o.b}"`:''}/>`:'')+(o.ind?'<w:ind w:left="280" w:hanging="200"/>':'')+(o.jc?`<w:jc w:val="${o.jc}"/>`:'');
+ return`<w:p>${pr?`<w:pPr>${pr}</w:pPr>`:''}${runs}</w:p>`};
+const bord=(tag,s,c,z,inn)=>`<w:${tag}>`+['top','left','bottom','right',...(inn?['insideH','insideV']:[])].map(e=>`<w:${e} w:val="${s}" w:color="${c}" w:sz="${z}"/>`).join('')+`</w:${tag}>`;
+const MAR='<w:tcMar><w:top w:type="dxa" w:w="60"/><w:left w:type="dxa" w:w="100"/><w:bottom w:type="dxa" w:w="60"/><w:right w:type="dxa" w:w="100"/></w:tcMar>';
+const tbl=(ws,vis,rows)=>`<w:tbl><w:tblPr><w:tblW w:type="dxa" w:w="${ws.reduce((a,b)=>a+b)}"/>${vis?bord('tblBorders','single','auto',4,1):bord('tblBorders','none','FFFFFF',0,1)}</w:tblPr><w:tblGrid>${ws.map(w=>`<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${rows}</w:tbl>`;
+const cell=(w,vis,body,o={})=>`<w:tc><w:tcPr><w:tcW w:type="dxa" w:w="${w}"/>${vis?bord('tcBorders','single','AAAAAA',4):bord('tcBorders','none','FFFFFF',0)}${o.fill?`<w:shd w:fill="${o.fill}" w:color="auto" w:val="clear"/>`:''}${o.mar?o.mar===2?MAR.replaceAll('"60"','"25"'):MAR:''}${o.va?'<w:vAlign w:val="center"/>':''}</w:tcPr>${body}</w:tc>`;
+const NS='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+const HEAD='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+function body(r){const l=L[r.lay],z=l.z,b0=l.b0?0:undefined,C='center',GR='0B5345';
+ const sec=t=>para(run(t,22,GR,1),{line:l.sec[2]?[6,2]:0,b:r.big?120:l.sec[0],a:r.big?60:l.sec[1]});
+ const rc=(t,i,c,b,fill)=>cell(l.w[i],1,para(run(t,z,c,b),{a:l.ps?0:undefined,b:l.ps?0:undefined,jc:l.jc===1||(l.jc===2&&(i||fill))?C:0}),{fill,mar:r.big?2:1,va:l.va});
+ return para(run('CHU HASSAN II FES',26,GR,1),{a:40,b:b0,jc:C})
+ +para(run("Laboratoire de Génétique Médicale et d'Oncogénétique",20,'333333',1),{line:[l.lab,4],a:160,b:b0,jc:C})
+ +para(run("COMPTE-RENDU D'ANALYSE DE BIOLOGIE MOLÉCULAIRE",24,K,1),{a:l.cr,b:120,jc:C})
+ +para(run(r.sub,20,'555555',0,1),{a:l.sub,b:b0,jc:C})
+ +sec(r.t1)+tbl(l.idw,0,r.ids.map(([a,b])=>`<w:tr>${cell(l.idw[0],0,para(run(a,21,K,1),{a:l.ida,b:b0}))}${cell(l.idw[1],0,para(run(b,21,'333333'),{a:l.ida,b:b0}))}</w:tr>`).join(''))
+ +sec('2. TECHNIQUE')+r.tech.map(t=>para((l.num?'':run('•  ',z,GR,1))+run(t,z,K),{num:l.num,a:60,b:b0,ind:l.ind})).join('')
+ +sec('3. RÉSULTAT')+tbl(l.w,1,`<w:tr>${l.hdr?'<w:trPr><w:tblHeader/></w:trPr>':''}${r.head.map((h,i)=>rc(h,i,'FFFFFF',1,GR)).join('')}</w:tr>`
+  +r.rows.map(q=>`<w:tr>${rc(q[0],0,K,q[1])}${rc(q[2],1,K)}${rc(q[3],2,q[4],1)}</w:tr>`).join(''))
+ +para(run('Conclusion : ',22,K,1)+run(r.verdict,22,r.vc,1),{a:100,b:l.co})
+ +r.concl.split(/\n+/).filter(t=>t.trim()).map((t,i,q)=>para(run(t,z,K),{a:i<q.length-1||r.big?100:300,b:b0,jc:l.just?'both':0})).join('')
+ +tbl(l.vw,0,`<w:tr>${cell(l.vw[0],0,para(run('Date de validation : ',z,K,1)+run(r.date,z,l.vz),{a:l.da,b:l.da!=null?0:undefined}),{mar:l.vm,va:l.vm})}${cell(l.vw[1],0,
+   para(run('Cachet et signature :',z,K,1),{a:l.ca,b:b0})+tbl([l.box],1,`<w:tr><w:trPr><w:trHeight w:val="1500" w:hRule="${l.exact?'exact':'atLeast'}"/></w:trPr>${cell(l.box,1,para(run('',z,K),{a:l.ba,b:b0}),{mar:l.vm,va:l.vm})}</w:tr>`)+'<w:p/>',{mar:l.vm,va:l.vm})}</w:tr>`)
+ +'<w:sectPr><w:pgSz w:w="11906" w:h="16838" w:orient="portrait"/><w:pgMar w:top="900" w:right="1000" w:bottom="900" w:left="1000" w:header="708" w:footer="708" w:gutter="0"/><w:pgNumType/><w:docGrid w:linePitch="360"/></w:sectPr>'}
+function docx(r){const ct='application/vnd.openxmlformats-officedocument.wordprocessingml.',rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships',pk='http://schemas.openxmlformats.org/package/2006',now=new Date().toISOString().slice(0,19)+'Z';
+ return zip([
+ ['[Content_Types].xml',HEAD+`<Types xmlns="${pk}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="${ct}document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${ct}styles+xml"/><Override PartName="/word/numbering.xml" ContentType="${ct}numbering+xml"/><Override PartName="/word/settings.xml" ContentType="${ct}settings+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`],
+ ['_rels/.rels',HEAD+`<Relationships xmlns="${pk}/relationships"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="${pk}/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`],
+ ['word/_rels/document.xml.rels',HEAD+`<Relationships xmlns="${pk}/relationships"><Relationship Id="rId1" Type="${rel}/styles" Target="styles.xml"/><Relationship Id="rId2" Type="${rel}/numbering" Target="numbering.xml"/><Relationship Id="rId3" Type="${rel}/settings" Target="settings.xml"/></Relationships>`],
+ ['word/document.xml',HEAD+`<w:document ${NS}><w:body>${body(r)}</w:body></w:document>`],
+ ['word/styles.xml',HEAD+`<w:styles ${NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:cs="Calibri" w:eastAsia="Calibri" w:hAnsi="Calibri"/><w:sz w:val="${L[r.lay].z}"/><w:szCs w:val="${L[r.lay].z}"/><w:lang w:val="fr-FR"/></w:rPr></w:rPrDefault><w:pPrDefault/></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:uiPriority w:val="99"/><w:semiHidden/><w:unhideWhenUsed/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style><w:style w:type="paragraph" w:styleId="ListParagraph"><w:name w:val="List Paragraph"/><w:basedOn w:val="Normal"/><w:qFormat/></w:style></w:styles>`],
+ ['word/numbering.xml',HEAD+`<w:numbering ${NS}><w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="hybridMultilevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="360" w:hanging="260"/></w:pPr><w:rPr><w:b/><w:bCs/><w:color w:val="0B5345"/></w:rPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`],
+ ['word/settings.xml',HEAD+`<w:settings ${NS}><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`],
+ ['docProps/core.xml',HEAD+`<cp:coreProperties xmlns:cp="${pk}/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>Compte-rendu ${xe(r.file)}</dc:title><dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created></cp:coreProperties>`]])}
+
+/* Archive ZIP sans compression : un .docx n'est rien d'autre, donc aucune bibliothèque à charger. */
+const CRC=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xEDB88320^(n>>>1):n>>>1;return n>>>0});
+function crc(u){let c=~0;for(const b of u)c=CRC[(c^b)&255]^(c>>>8);return~c>>>0}
+function zip(files){const e=new TextEncoder(),out=[],dir=[];let off=0,dl=0;const d=new Date(),tm=d.getHours()<<11|d.getMinutes()<<5|d.getSeconds()>>1,dt=(d.getFullYear()-1980)<<9|(d.getMonth()+1)<<5|d.getDate();
+ for(const[n,t]of files){const nm=e.encode(n),u=e.encode(t),c=crc(u);
+  const h=(sig,cen)=>{const b=new DataView(new ArrayBuffer(cen?46:30));let p=0;const w=v=>{b.setUint16(p,v,true);p+=2},q=v=>{b.setUint32(p,v,true);p+=4};
+   q(sig);if(cen)w(20);w(20);w(0x800);w(0);w(tm);w(dt);q(c);q(u.length);q(u.length);w(nm.length);w(0);if(cen){w(0);w(0);w(0);q(0);q(off)}return new Uint8Array(b.buffer)};
+  const a=h(0x04034b50),z=h(0x02014b50,1);out.push(a,nm,u);dir.push(z,nm);off+=a.length+nm.length+u.length;dl+=z.length+nm.length}
+ const b=new DataView(new ArrayBuffer(22));b.setUint32(0,0x06054b50,true);b.setUint16(8,files.length,true);b.setUint16(10,files.length,true);b.setUint32(12,dl,true);b.setUint32(16,off,true);
+ return new Blob([...out,...dir,b.buffer],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'})}
+
+/* ====================================================================
+   5. PAGE (le plan de plaque est en section 6)
+   ==================================================================== */
+const h=xe;
+const field=(k,lab,o='')=>`<label class="f" for="p-${k}">${lab}<input id="p-${k}" data-p="${k}" value="${h(S.p[k])}" autocomplete="off" ${o}></label>`;
+const opts=(a,v)=>a.map(([x,t])=>`<option value="${x}"${x===v?' selected':''}>${t}</option>`).join('');
+function ctRow(k,name,m){const o=S.v[k]||{};return`<div class="res${m?' t':''}"><b>${name}</b><label class="f" for="ct-${k}">Ct<input id="ct-${k}" data-ct="${k}" inputmode="decimal" autocomplete="off" placeholder="25,94" value="${h(o.ct||'')}"${o.nd?' disabled':''}></label>
+ <label class="chip"><input type="checkbox" id="nd-${k}" data-nd="${k}"${o.nd?' checked':''}>Non détecté</label>
+ ${m?`<label class="f" for="m-${k}">Interprétation<select id="m-${k}" data-m="${k}">${opts([['','Automatique'],[P,P],[N,N],[NI,NI]],o.m||'')}</select></label>`:''}<div class="qc">${[['ntc','NTC'],['pc','Témoin positif']].map(([q,n])=>`<label class="f" for="q-${k}-${q}">${n}<input id="q-${k}-${q}" data-q="${q}" data-k="${k}" autocomplete="off" placeholder="${q==='ntc'?'N/A':'20,10'}" value="${h(o[q]||'')}"></label>`).join('')}</div><output id="o-${k}"></output></div>`}
+function ids(){const g=t=>S.sel.filter(i=>T[i].type===t),u=(t,n)=>S.grp&&g(t).length>1?[n]:g(t);return S.tab==='aml'?[...u('arn','ARN'),...u('adn','ADN'),...g('gel')]:S.tab==='jak'?['JAK2']:['BCR']}
+function form(){const t=S.tab,has=ty=>S.sel.some(i=>T[i].type===ty);
+ document.querySelectorAll('[role=tab]').forEach(b=>{const on=b.dataset.tab===t;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1});
+ $('form').setAttribute('aria-labelledby','tab-'+t);
+ if(t==='plq'){formPl();return draw()}
+ let q='';
+ if(t==='aml'){q=`<section><fieldset class="chips"><legend>Cibles testées</legend>${Object.keys(T).map(i=>`<label class="chip"><input type="checkbox" id="sel-${i.replace(/\W/g,'')}" data-sel="${i}"${S.sel.includes(i)?' checked':''}>${i}</label>`).join('')}</fieldset>${S.sel.length>1?`<label class="chip" style="margin-top:12px"><input type="checkbox" id="grp"${S.grp?' checked':''}>Regrouper les tests similaires dans un seul Word (ARN ensemble, ADN ensemble)</label>`:''}</section>`;
+  q+=S.sel.length?'<section><h2>Résultats</h2>'+(has('arn')?ctRow('abl','ABL1, contrôle qualité des transcrits (ARN)'):'')+S.sel.filter(i=>T[i].type==='arn').map(i=>ctRow(i,i,1)).join('')
+   +(has('adn')?ctRow('ref','REF, contrôle interne des mutations (ADN)'):'')+S.sel.filter(i=>T[i].type==='adn').map(i=>ctRow(i,i,1)).join('')
+   +(has('gel')?(o=>`<div class="res" style="grid-template-columns:minmax(0,1fr)"><b>FLT3-ITD, gel d'agarose</b><label class="f" for="ctl">Contrôle C (type sauvage)<select id="ctl" data-gel="ctl">${opts([['','À choisir'],['ok','Conforme : bande unique à 330 pb'],['ko','Non conforme']],o.ctl||'')}</select></label>
+    <label class="f" for="band">Patient<select id="band" data-gel="band">${opts([['','À choisir'],['wt','Bande unique à 330 pb'],['both','Bande à 330 pb et bande(s) au-dessus'],['itd','Bande(s) au-dessus de 330 pb seulement']],o.band||'')}</select></label><output id="o-FLT3-ITD"></output></div>`)(S.v['FLT3-ITD']||{}):'')+'</section>':'<p class="hint">Cochez au moins une cible pour saisir ses résultats.</p>'}
+ if(t==='jak')q='<section><h2>Résultats</h2>'+ctRow('jref','Référence, canal HEX')+ctRow('jak','JAK2 V617F, canal FAM',1)+'</section>';
+ if(t==='bcr')q='<section><h2>Résultats</h2>'+ctRow('babl','ABL1, contrôle qualité')+BCR.map(b=>ctRow(b.k,b.row,1)).join('')+'</section>';
+ $('form').innerHTML=`<section><div class="head"><h2>Patient</h2><button class="b" id="new">Nouveau patient</button></div>
+ <div class="grid">${field('nom','Nom','class="up"')}${field('prenom','Prénom','class="up"')}${field('dossier','N° de dossier')}${field('ip','IP','inputmode="numeric"')}${field('date','Date de prélèvement','type="date"')}
+ <label class="f" for="p-nature">Nature du prélèvement<select id="p-nature" data-p="nature">${opts([['','À choisir'],['Sang périphérique (EDTA)','Sang périphérique (EDTA)'],['Moelle osseuse (EDTA)','Moelle osseuse (EDTA)'],['autre','Autre…']],S.p.nature)}</select></label>
+ <div id="autre" class="wide"${S.p.nature==='autre'?'':' hidden'}>${field('autre','Précisez la nature')}</div>
+ <label class="f" for="lab">Intitulé de la ligne<select id="lab">${opts([['Indication','Indication'],['Contexte','Contexte']],S.lab[t])}</select></label>
+ ${field('ctx','<span id="ctxl">'+S.lab[t]+'</span>','list="ctxs"')}<datalist id="ctxs">${CTX.map(c=>`<option value="${c}">`).join('')}</datalist></div>
+ <fieldset class="chips" style="margin-top:16px"><legend>Lignes à imprimer (vides : pointillés)</legend>${[['dossier','Dossier'],['ip','IP'],['date','Date'],['nature','Nature'],['ctx','Indication / contexte']].map(([k,n])=>`<label class="chip"><input type="checkbox" id="h-${k}" data-h="${k}"${S.hide[k]?'':' checked'}>${n}</label>`).join('')}</fieldset></section>
+ ${q}<section id="warn" aria-live="polite" hidden></section><section id="fin"><div class="head"><h2 id="cl"></h2><button class="b" id="auto">Rétablir le texte automatique</button></div>
+ <label class="f" for="concl">Texte, modifiable<textarea id="concl"></textarea></label>
+ <label class="f" for="valid" style="margin-top:14px;max-width:260px">Date de validation<input type="date" id="valid" value="${S.valid}"></label></section>`;
+ draw()}
+let cur=null,old=[];
+function draw(){const pq=S.tab==='plq';$('plate').hidden=$('pdf').hidden=!pq;$('wrap').hidden=pq;$('dl').textContent=pq?"Enregistrer l'image":'Télécharger le Word';if(pq)return drawPl();
+ const list=ids();if(!list.includes(S.act))S.act=list.find(i=>mem(i).includes(S.act))||list[0]||'';
+ $('fin').hidden=!S.act;$('pv').textContent='Aperçu Word';$('dl').hidden=!S.act;$('wrap').hidden=!S.act;$('pick').hidden=list.length<2;$('all').hidden=list.length<2;$('msg').textContent='';
+ if(!S.act){cur=null;$('warn').hidden=true;$('file').textContent="L'aperçu apparaît dès qu'une cible est cochée.";return}
+ const all=list.map(report),r=cur=all.find(x=>x.id===S.act);
+ $('pick').innerHTML=all.map(x=>`<button data-act="${x.id}" aria-pressed="${x.id===S.act}">${lbl(x.id)}</button>`).join('');
+ $('all').textContent=`Télécharger les ${list.length} fichiers`;
+ document.querySelectorAll('[data-ct]').forEach(e=>e.setAttribute('aria-invalid',!!ct(e.dataset.ct).err));
+ const put=(k,q)=>{const e=$('o-'+k);if(e){e.textContent=q[3]==='À compléter'?(ct(k).err?'Valeur non reconnue':'À compléter'):(/ΔCt/.test(q[2])?q[2].replace(/.*\((ΔCt[^)]*)\).*/,'$1')+' : ':'')+q[3];e.className=q[3]==='À compléter'?'wait':q[4]===G?'ok':q[4]===R?'bad':''}};
+ for(const x of all){if(x.id==='BCR'){put('babl',x.rows[0]);BCR.forEach((b,i)=>put(b.k,x.rows[i+1]))}else if(x.id==='JAK2'){put('jref',x.rows[0]);put('jak',x.rows[1])}
+  else{const l=mem(x.id),t=T[l[0]].type;l.forEach((m,i)=>put(m,x.rows[i+1]));if(t!=='gel')put(t==='arn'?'abl':'ref',x.rows[0])}}
+ $('cl').textContent='Conclusion'+(list.length>1?' : '+lbl(S.act):'');
+ if(document.activeElement!==$('concl'))$('concl').value=r.concl;
+ $('auto').hidden=!S.c[r.id];
+ const uq=a=>[...new Set(a)],gs=[['p','Problèmes à résoudre',uq(all.flatMap(x=>x.bad))],['w','Points à vérifier',uq(all.flatMap(x=>x.warn))],['','À compléter',uq(all.flatMap(x=>x.miss.map(m=>m[1])))]].filter(g=>g[2].length);
+ const wh=gs.map(([c,t,a])=>`<div class="${c}"><strong>${t}</strong><ul>${a.map(x=>`<li>${h(x)}</li>`).join('')}</ul></div>`).join('')+(gs.length?'<p class="hint" style="margin:0">Ces remarques restent sur cette page. Elles ne sont jamais imprimées dans le Word.</p>':'');
+ $('warn').hidden=!gs.length;if($('warn').innerHTML!==wh)$('warn').innerHTML=wh;
+ const nb=gs.reduce((a,g)=>a+(g[0]?g[2].length:0),0);$('pv').textContent='Aperçu Word'+(nb?` (${nb} alerte${nb>1?'s':''})`:'');
+ $('file').textContent=r.v?r.name:'';
+ const l=L[r.lay],al=i=>l.jc===1||(l.jc===2&&i)?' class="c"':'';
+ $('paper').innerHTML=`<p class="c" style="color:#0b5345;font-weight:700;font-size:1.24em">CHU HASSAN II FES</p><p class="c" style="color:#333;font-weight:700;border-bottom:2px solid #0b5345;padding-bottom:.3em;margin-bottom:1.1em">Laboratoire de Génétique Médicale et d'Oncogénétique</p>
+ <p class="c" style="font-weight:700;font-size:1.14em">COMPTE-RENDU D'ANALYSE DE BIOLOGIE MOLÉCULAIRE</p><p class="c" style="font-style:italic;color:#555">${h(r.sub)}</p>
+ <h3${l.sec[2]?' class="r"':''}>${r.t1}</h3><table class="id">${r.ids.map(([a,b])=>`<tr><td>${a}</td><td>${h(b)}</td></tr>`).join('')}</table>
+ <h3${l.sec[2]?' class="r"':''}>2. TECHNIQUE</h3>${r.tech.map(t=>`<p class="bu"><i>•</i>${h(t)}</p>`).join('')}
+ <h3${l.sec[2]?' class="r"':''}>3. RÉSULTAT</h3><table class="rt"><tr>${r.head.map((x,i)=>`<th${l.jc?' class="c"':''} style="width:${l.w[i]/100}%">${x}</th>`).join('')}</tr>${r.rows.map(q=>`<tr><td${al(0)}${q[1]?' style="font-weight:700"':''}>${h(q[0])}</td><td${al(1)}>${h(q[2])}</td><td${al(2)} style="font-weight:700;color:#${q[4]}">${h(q[3])}</td></tr>`).join('')}</table>
+ <p style="font-weight:700;font-size:1.05em;margin:1.1em 0 .4em">Conclusion : <span style="color:#${r.vc}">${r.verdict}</span></p>${r.concl.split(/\n+/).map(t=>`<p style="text-align:justify">${h(t)}</p>`).join('')}
+ <div class="end"><p><b>Date de validation :</b> ${r.date}</p><div><b>Cachet et signature :</b><div class="box"></div></div></div>`;
+ /* Surligne ce qui vient de changer et l'amène à l'écran */
+ const els=[...$('paper').querySelectorAll('p,td,h3')],now=[r.id,...els.map(e=>e.textContent)];
+ if(old[0]===now[0]&&old.length===now.length){const ch=els.filter((e,i)=>now[i+1]!==old[i+1]);ch.forEach(e=>e.classList.add('new'));
+  const v=$('view');if(ch[0]&&v.scrollHeight>v.clientHeight+4&&matchMedia('(min-width:980px)').matches){const a=ch[0].getBoundingClientRect(),b=v.getBoundingClientRect(),t=$('bar').offsetHeight;if(a.top<b.top+t||a.bottom>b.bottom-20)v.scrollTop+=a.top-b.top-t-40}}
+ old=now}
+
+/* ====================================================================
+   6. PLAN DE PLAQUE : volumes et programmes repris des notices
+   ==================================================================== */
+const PR_AML='94 °C 10 min, puis 40 × (94 °C 15 s, 60 °C 1 min LECTURE, 72 °C 15 s), puis 72 °C 5 min';
+/* mix : [réactif, µl par puits]. g : groupes de tubes [bandeau, matrice, témoin, bleu ou vert, [test, tube]…, tube de contrôle] */
+const KIT={
+ aml:{n:'AML',ch:'canal FAM',tpl:4,mix:[['Master Mix A',10],['PPM',6]],prog:PR_AML,g:[
+  {b:'ADNc + Contrôle A',m:'ADNc',c:'Contrôle A',h:0,l:'Kit AML, transcrits (ARN)',t:[['AML1-ETO',1],['CBFB-MYH11',2],['BCR-ABL1 Major',3],['BCR-ABL1 Minor',4],['PML-RARA',5],['RBM15-MKL1',6],['DEK-CAN',7],['SET-CAN',8]],q:['ABL1',9]},
+  {b:'ADN + Contrôle B',m:'ADN',c:'Contrôle B',h:1,l:'Kit AML, mutations (ADN)',t:[['C-KIT',10],['NPM1',11],['FLT3-TKD',12]],q:['REF',13]}]},
+ itd:{n:'FLT3-ITD',ch:'PCR puis gel, à part',tpl:4,strip:1,mix:[['Master Mix B',10],['Primer Mix (14)',6]],prog:PR_AML,g:[
+  {b:'ADN + Contrôle C',m:'ADN',c:'Contrôle C',h:1,l:'Kit AML, FLT3-ITD (gel)',t:[['FLT3-ITD',14]]}],
+  note:"Gel d'agarose 2,5 %, 10 µl de produit, marqueur 50 pb, 100 V pendant 90 min. Bande sauvage à 330 pb."},
+ bcr:{n:'BCR-ABL1',ch:'canal FAM',tpl:5,mix:[['2X High Master Mix',10],['PPM',1],['eau',4]],prog:'94 °C 10 min, puis 45 × (94 °C 15 s, 60 °C 1 min LECTURE)',g:[
+  {b:'ADNc + Contrôle positif',m:'ADNc',c:'Contrôle +',h:0,l:'Kit BCR-ABL1',t:[['Major',1],['Minor',2],['Micro',3]],q:['ABL1',4]}]},
+ jak:{n:'JAK2',ch:'canaux FAM et HEX',tpl:5,mix:[['Master Mix',10],['Primer Probe Mix',5]],prog:'94 °C 10 min, puis 40 × (94 °C 15 s, 60 °C 1 min LECTURE)',g:[
+  {b:'ADN + Contrôle positif',m:'ADN',c:'Contrôle +',h:1,l:'Kit JAK2',t:[['JAK2 V617F',0]]}],
+  note:'Lire les deux canaux dans chaque puits : FAM (allèle muté) et HEX (référence).'}};
+const plate0=()=>({pts:[{n:[S.p.dossier,S.p.nom,S.p.prenom].map(x=>x.trim()).filter(Boolean).join(' ').toLocaleUpperCase('fr'),t:null}],t:[],date:today(),act:''});
+const kits=(sel,pre)=>Object.entries(KIT).flatMap(([k,o])=>o.g.map(g=>`<fieldset class="chips kit"><legend>${g.l}</legend>${g.t.map(([n])=>{const v=k+':'+n;return`<label class="chip"><input type="checkbox" id="${pre}${v.replace(/\W/g,'')}" data-t="${v}" data-i="${pre.slice(1)}"${sel.includes(v)?' checked':''}>${n}</label>`}).join('')}</fieldset>`)).join('');
+function formPl(){const l=S.pl=S.pl||plate0();
+ $('form').innerHTML=`<section><div class="head"><h2>Patients de la plaque</h2><button class="b" id="new">Nouvelle plaque</button></div>
+ ${l.pts.map((p,i)=>`<div class="pt"><label class="f" for="n-${i}">Patient ${i+1} (dossier, nom)<input id="n-${i}" data-n="${i}" autocomplete="off" value="${h(p.n)}"></label>${l.pts.length>1?`<button class="b" data-rm="${i}" aria-label="Retirer le patient ${i+1}">Retirer</button>`:'<span></span>'}
+ ${l.pts.length>1?`<label class="chip w2"><input type="checkbox" id="own-${i}" data-own="${i}"${p.t?' checked':''}>Tests différents pour ce patient</label>`:''}${p.t?`<div class="w2">${kits(p.t,'t'+i)}</div>`:''}</div>`).join('')}
+ <button class="b" id="addp" style="margin-top:6px">Ajouter un patient</button></section>
+ <section><h2>${l.pts.some(p=>p.t)?'Tests des autres patients':'Tests à lancer'}</h2>${kits(l.t,'t')}<p class="hint">ABL1, REF, les témoins positifs et les NTC s'ajoutent tout seuls. Chaque kit a sa propre plaque, car les programmes sont différents.</p></section>
+ <section><label class="f" for="pdate" style="max-width:260px">Date de la manip<input type="date" id="pdate" value="${l.date}"></label></section>`}
+function inPl(t,d){const l=S.pl;
+ if(d.n)l.pts[d.n].n=t.value;
+ else if(d.own){l.pts[d.own].t=t.checked?[...l.t]:null;form();$(t.id).focus();return}
+ else if(d.t){const o=d.i===''?l:l.pts[d.i];o.t=t.checked?[...o.t,d.t]:o.t.filter(x=>x!==d.t);
+  const k=d.t.split(':')[0];if(t.checked)l.act=k}
+ else if(t.id==='pdate')l.date=t.value;
+ draw()}
+/* Répartit les puits : une ligne par patient, puis témoin positif et NTC ; une colonne par tube. */
+function plans(){const l=S.pl,out=[];
+ for(const[k,o]of Object.entries(KIT)){
+  const pts=l.pts.map((p,i)=>({n:p.n.trim()||'Patient '+(i+1),t:(p.t||l.t).filter(x=>x.startsWith(k+':')).map(x=>x.slice(k.length+1))})).filter(p=>p.t.length);
+  if(!pts.length)continue;
+  const cols=o.g.flatMap(g=>{const t=g.t.filter(([n])=>pts.some(p=>p.t.includes(n))).map(([n,b])=>({n,b,g,has:p=>p.t.includes(n)}));
+   if(t.length&&g.q)t.push({n:g.q[0],b:g.q[1],g,has:p=>g.t.some(([n])=>p.t.includes(n))});return t});
+  /* 12 colonnes au plus par bloc : au-delà, ARN et ADN se séparent */
+  const cg=cols.length>12?o.g.map(g=>cols.filter(c=>c.g===g)):[cols];
+  const place=chunks=>{const pls=[];let pl=null,y=0,x=0,hh=0;const open=()=>{pls.push(pl=[]);x=y=hh=0};open();
+   for(const cs of cg)chunks.forEach(([ps,ctl])=>{const u=ps.filter(p=>cs.some(c=>c.has(p)));if(!u.length&&!ctl)return;const H=u.length+(ctl?2:0),W=cs.length;
+    if(x+W>12){y+=hh;x=hh=0}if(y+H>8)open();
+    pl.push({x,y,cs,rows:[...u.map(p=>({p})),...(ctl?[{c:1},{w:1}]:[])]});x+=W;hh=Math.max(hh,H)});return pls};
+  const cut=(a,n,m)=>a.length?[a.slice(0,n),...cut(a.slice(n),m,m)]:[];
+  let pls=place(cut(pts,6,8).map((c,i)=>[c,!i]));if(pls.length>1)pls=place(cut(pts,6,6).map(c=>[c,1]));
+  pls.forEach((bl,i)=>out.push({id:k+(i||''),k,o,bl,pts:[...new Set(bl.flatMap(b=>b.rows.flatMap(r=>r.p||[])))],i,of:pls.length}))}
+ return out}
+const vol=x=>String(Math.round(x*10)/10).replace('.',',');
+/* Dessin sur canvas : la même image sert à l'aperçu, au PNG et au PDF */
+function paint(pl,cv){const{o,bl}=pl,F='"Segoe UI",Roboto,"Helvetica Neue","DejaVu Sans",Arial,sans-serif',one=pl.pts.length===1,nc=Math.max(...bl.map(b=>b.cs.length));
+ const LX=one?210:320,cw=Math.max(150,Math.min(nc===1?360:212,(1450-LX)/nc)),W=Math.max(1500,Math.ceil(LX+nc*cw+50)),ox=Math.max(LX,(W-nc*cw)/2);
+ const g=cv.getContext('2d');let y=0,dry=true;
+ const font=(z,b)=>g.font=`${b?700:400} ${z}px ${F}`;
+ const wrap=(t,w)=>{const r=[];let c='';for(const x of t.split(/ (?![:;%µ°×+]|C\b)/)){const n=c?c+' '+x:x;if(c&&g.measureText(n).width>w){r.push(c);c=x}else c=n}return[...r,c]};
+ /* Texte centré sur (x,y) : réduit, coupé en deux lignes au besoin */
+ const txt=(t,x,cy,w,z,b,c,al='center')=>{font(z,b);let L=[t];if(z!==33&&g.measureText(t).width>w){const p=t.includes(' ')?wrap(t,w):t.split(/(?<=-)/);L=p.length>2?[p[0],p.slice(1).join(t.includes(' ')?' ':'')]:p}
+  let q=z;while(q>13&&L.some(s=>g.measureText(s).width>w))font(--q,b);
+  L=L.map(s=>{while(s.length>3&&g.measureText(s).width>w)s=s.slice(0,-2)+'…';return s});
+  if(dry)return;g.fillStyle=c;g.textAlign=al;g.textBaseline='middle';L.forEach((s,i)=>g.fillText(s,x,cy+(i-(L.length-1)/2)*q*1.15))};
+ const box=(x,yy,w,hh,f,st)=>{if(dry)return;g.beginPath();g.roundRect(x,yy,w,hh,14);g.fillStyle=f;g.fill();if(st){g.strokeStyle=st;g.lineWidth=4;g.stroke()}};
+ const C=[['#1f5ea8','#cfe2f7'],['#1e7b45','#cdebd9']],cnt=new Map();
+ for(const b of bl)for(const c of b.cs)cnt.set(c.n,{c,n:(cnt.get(c.n)?.n||0)+b.rows.filter(r=>!r.p||c.has(r.p)).length});
+ const tot=[...cnt.values()].reduce((a,q)=>a+q.n,0),mixn=o.mix.reduce((a,m)=>a+m[1],0);
+ const byN=new Map();for(const q of cnt.values())byN.set(q.n,[...(byN.get(q.n)||[]),q.c.n]);
+ const dna=bl.some(b=>b.cs.some(c=>c.g.m==='ADN'));
+ const info=[[`Par puits (20 µl)`,[o.mix.map(m=>`${m[1]} µl ${m[0]}`).join(' + ')+` + ${o.tpl} µl échantillon / contrôle / eau`]],
+  ['Mix par tube (puits + 10 %)',[...byN].map(([n,l])=>(byN.size>1?l.join(', ')+' : ':'')+`${n} puits, ${o.mix.map(m=>`${vol(n*1.1*m[1])} µl ${m[0]}`).join(' + ')}, puis ${mixn} µl par puits`)],
+  ['Programme',[o.prog]],
+  ['À retenir',[(dna?`ADN : 50–100 ng dans les ${o.tpl} µl. `:'')+"Ne pas vortexer le Master Mix. Déposer l'eau d'abord, puis les patients, et le contrôle positif en dernier.",...(o.note?[o.note]:[])]]];
+ const pass=()=>{y=54;const d=S.pl.date?frd(S.pl.date,'/'):'';
+  txt(one?pl.pts[0].n:'Plan de plaque '+o.n,W/2,y,W-100,46,1,'#111');y+=56;
+  txt([one?'Plan de plaque TRUPCR '+o.n:pl.pts.length+' patients',o.ch,d,pl.of>1&&`plaque ${pl.i+1} sur ${pl.of}`].filter(Boolean).join(' – '),W/2,y,W-100,32,0,'#444');y+=50;
+  const mr=Math.max(...bl.map(b=>b.rows.length)),rh=mr<4?150:mr<6?122:104;
+  for(const b of bl){
+   for(let i=0;i<b.cs.length;){let j=i;while(j<b.cs.length&&b.cs[j].g===b.cs[i].g)j++;const w=(j-i)*cw-10;box(ox+i*cw,y,w,60,C[b.cs[i].g.h][0]);txt(b.rows.some(r=>r.c)?b.cs[i].g.b:b.cs[i].g.m+' (suite)',ox+i*cw+w/2,y+31,w-20,33,1,'#fff');i=j}
+   y+=60;b.cs.forEach((c,i)=>{const x=ox+i*cw+cw/2-5,k=C[c.g.h][0];txt(String(b.x+i+1),x,y+34,cw,34,1,'#666');txt(c.n.replace('BCR-ABL1 M','BCR-ABL1 M'),x,y+100,cw-14,32,1,k);if(c.b)txt('tube '+c.b,x,y+164,cw,27,0,'#444')});
+   y+=192;b.rows.forEach((r,ri)=>{const cy=y+(rh-14)/2,nl=one||!r.p;
+    txt('ABCDEFGH'[b.y+ri],ox-LX+(one?70:55),cy-(one?16:0),60,one?56:46,1,'#111');
+    if(one)txt(r.p?'Patient':r.c?'Positif':'NTC',ox-LX+70,cy+34,150,28,1,'#444');
+    else txt(r.p?r.p.n:r.c?'Positif':'NTC',ox-LX+100,cy,LX-120,r.p?28:28,1,r.p?'#111':'#555','left');
+    b.cs.forEach((c,i)=>{const x=ox+i*cw,k=C[c.g.h],on=!r.p||c.has(r.p);
+     if(!on){if(!dry){g.setLineDash([8,8]);box(x,y,cw-10,rh-14,'#fff','#c4c4c4');g.setLineDash([])}txt('vide',x+cw/2-5,cy,cw-20,24,0,'#8a8a8a');return}
+     box(x,y,cw-10,rh-14,r.p?k[1]:r.c?(c.g.h?'#f6c27a':'#fad9a8'):'#e4e4e4',k[0]);
+     txt(r.p?c.g.m:r.c?c.g.c:'Eau',x+cw/2-5,cy,cw-26,34,1,'#111')});y+=rh});y+=30}
+  /* Bas de page : volumes à gauche, position sur la plaque 96 à droite */
+  const top=y,mw=o.strip?0:500,tw=W-100-mw;y+=4;
+  for(const[a,l]of info){font(31,1);if(!dry){g.fillStyle='#0b5345';g.textAlign='left';g.textBaseline='alphabetic';g.fillText(a+' :',50,y+30)}y+=42;font(30);
+   for(const t of l)for(const s of wrap(t,tw)){font(30);if(!dry){g.fillStyle='#111';g.textAlign='left';g.textBaseline='alphabetic';g.fillText(s,50,y+30)}y+=40}y+=20}
+  if(mw){const mx=W-50-12*34,my=top+50;txt(`Position sur la plaque (${tot} puits)`,mx+12*17-8,top+16,470,26,1,'#0b5345');
+   if(!dry)for(let r=0;r<8;r++)for(let c=0;c<12;c++){let f='#fff',st='#c9c9c9';for(const b of bl){const q=b.rows[r-b.y],k=b.cs[c-b.x];if(q&&k&&(!q.p||k.has(q.p))){f=q.p?C[k.g.h][0]:q.c?'#e8983a':'#9a9a9a';st=f}}
+    g.beginPath();g.arc(mx+c*34+12,my+r*34+42,13,0,7);g.fillStyle=f;g.fill();g.strokeStyle=st;g.lineWidth=2;g.stroke()}
+   for(let c=0;c<12;c++)txt(String(c+1),mx+c*34+12,my+12,34,19,0,'#555');for(let r=0;r<8;r++)txt('ABCDEFGH'[r],mx-20,my+r*34+42,30,19,0,'#555');
+   y=Math.max(y,my+8*34+50)}
+  y+=20};
+ pass();const H=Math.ceil(y),z=1.6;cv.width=W*z;cv.height=H*z;g.scale(z,z);g.fillStyle='#fff';g.fillRect(0,0,W,H);dry=false;pass();
+ cv.setAttribute('aria-label',`Plan de plaque ${o.n} : ${pl.pts.map(p=>p.n).join(', ')}. `+bl.map(b=>b.rows.map((r,i)=>'ligne '+'ABCDEFGH'[b.y+i]+' '+(r.p?r.p.n:r.c?'contrôle positif':'NTC')).join(', ')+' ; '+b.cs.map((c,i)=>'colonne '+(b.x+i+1)+' '+c.n).join(', ')).join('. '))}
+let curP=null;
+function drawPl(){const l=plans(),a=S.pl.act;curP=l.find(x=>x.id===a)||l.find(x=>x.k===a)||l[0]||null;old=[];$('msg').textContent='';
+ $('pv').textContent='Plaque';$('all').hidden=true;$('pick').hidden=l.length<2;$('dl').hidden=$('pdf').hidden=$('plate').hidden=!curP;
+ $('pick').innerHTML=l.map(x=>`<button data-act="${x.id}" aria-pressed="${x===curP}">${x.o.n}${x.of>1?` ${x.i+1}/${x.of}`:''}</button>`).join('');
+ $('file').textContent=curP?namePl()+'.png':'Le plan apparaît dès qu\'un test est coché.';
+ if(curP)paint(curP,$('cv'))}
+const namePl=()=>['Plan de plaque',curP.o.n,curP.of>1?curP.i+1:'',curP.pts.length===1?curP.pts[0].n:curP.pts.length+' patients',frd(S.pl.date,' ')].filter(Boolean).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9-]+/g,' ').trim();
+/* toDataURL plutôt que toBlob : réponse immédiate, donc le téléchargement suit le clic */
+const bytes=(cv,t)=>Uint8Array.from(atob(cv.toDataURL(t,.94).split(',')[1]),c=>c.charCodeAt());
+/* PDF A4 d'une page qui contient l'image */
+function pdf(cv){const j=bytes(cv,'image/jpeg'),e=new TextEncoder(),land=cv.width>cv.height*1.05,[pw,ph]=land?[842,595]:[595,842],k=Math.min((pw-40)/cv.width,(ph-40)/cv.height),w=cv.width*k,q=cv.height*k;
+ const c=`q ${w.toFixed(2)} 0 0 ${q.toFixed(2)} ${((pw-w)/2).toFixed(2)} ${(ph-20-q).toFixed(2)} cm /I Do Q`,parts=[],off=[];let n=0;const add=x=>{const u=typeof x==='string'?e.encode(x):x;parts.push(u);n+=u.length};
+ add('%PDF-1.4\n');[['<</Type/Catalog/Pages 2 0 R>>'],['<</Type/Pages/Kids[3 0 R]/Count 1>>'],[`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${pw} ${ph}]/Resources<</XObject<</I 5 0 R>>>>/Contents 4 0 R>>`],[`<</Length ${c.length}>>stream\n${c}\nendstream`],[`<</Type/XObject/Subtype/Image/Width ${cv.width}/Height ${cv.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${j.length}>>stream\n`,j,'\nendstream']]
+  .forEach((o,i)=>{off.push(n);add(`${i+1} 0 obj\n`);o.forEach(add);add('\nendobj\n')});
+ const x=n;add(`xref\n0 6\n0000000000 65535 f \n${off.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')}trailer<</Size 6/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`);return new Blob(parts,{type:'application/pdf'})}
+async function getPl(t){if(!curP)return;const cv=$('cv');
+ try{await out(namePl()+'.'+t,t==='pdf'?pdf(cv):new Blob([bytes(cv,'image/png')],{type:'image/png'}));say(t==='pdf'?'PDF A4 généré, prêt à imprimer.':'Image enregistrée.')}
+ catch(e){say(e?.message==='unavailable'?"Le téléchargement n'est pas disponible dans cette vue. Ouvrez la page dans claude.ai, ou utilisez le fichier HTML.":'Enregistrement interrompu. Réessayez.',1)}}
+
+const say=(t,bad)=>{$('msg').textContent=t;$('msg').className=bad?'bad':'ok'};
+const save=r=>out(r.name,docx(r));
+async function out(name,blob){
+ if(window.claude?.use){const d=await window.claude.use('downloads');if(!d)throw Error('unavailable');await d.save({filename:name,data:blob});return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
+const pane=v=>{document.body.dataset.pane=v;$('pf').setAttribute('aria-pressed',v==='form');$('pv').setAttribute('aria-pressed',v==='view')};
+const ko=r=>{S.act=r.id;pane('form');draw();say(r.miss[0][1]+'.',1);const k=r.miss[0][0];const e=$('ct-'+k)||$(k);e?.focus();e?.scrollIntoView({block:'center'})};
+async function get(list){const bad=list.find(r=>r.miss.length);if(bad)return ko(bad);
+ let n=0;try{for(const r of list){await save(r);n++;if(list.length>1)await new Promise(f=>setTimeout(f,400))}say(n>1?n+' fichiers générés.':'Fichier Word généré.')}
+ catch(e){say(e?.message==='unavailable'?"Le téléchargement n'est pas disponible dans cette vue. Ouvrez la page dans claude.ai, ou utilisez le fichier HTML.":`Téléchargement interrompu${list.length>1?` après ${n} fichier(s) sur ${list.length}`:''}. Réessayez.`,1)}}
+
+const val=(k,o)=>{S.v[k]={...S.v[k],...o}};
+$('form').addEventListener('input',e=>{const t=e.target,d=t.dataset;
+ if(S.tab==='plq')return inPl(t,d);
+ if(d.q){val(d.k,{[d.q]:t.value});if(T[d.k])S.act=d.k;draw();return}
+ if(d.p){S.p[d.p]=t.value;if(d.p==='nature')$('autre').hidden=t.value!=='autre'}
+ else if(d.ct)val(d.ct,{ct:t.value});
+ else if(d.nd){val(d.nd,{nd:t.checked});$('ct-'+d.nd).disabled=t.checked}
+ else if(d.m)val(d.m,{m:t.value});
+ else if(d.gel){val('FLT3-ITD',{[d.gel]:t.value});S.act='FLT3-ITD'}
+ else if(d.h)S.hide[d.h]=!t.checked;
+ else if(d.sel){const i=d.sel;S.sel=Object.keys(T).filter(x=>x===i?t.checked:S.sel.includes(x));if(t.checked)S.act=i;else{delete S.v[i];delete S.c[i]}form();$(t.id).focus();return}
+ else if(t.id==='grp'){S.grp=t.checked;form();$('grp').focus();return}
+ else if(t.id==='lab'){S.lab[S.tab]=t.value;$('ctxl').textContent=t.value}
+ else if(t.id==='valid')S.valid=t.value;
+ else if(t.id==='concl'){const b=S.c[S.act]?.b??cur.auto;if(t.value===cur.auto)delete S.c[S.act];else S.c[S.act]={t:t.value,b:t.value&&S.c[S.act]?b:cur.auto}}
+ const k=d.ct||d.nd||d.m;if(k&&T[k])S.act=k;
+ draw()});
+let arm=0;
+$('form').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.id==='addp'||b.dataset.rm){if(b.dataset.rm)S.pl.pts.splice(b.dataset.rm,1);else S.pl.pts.push({n:'',t:null});form();$('n-'+(S.pl.pts.length-1)).focus();return}
+ if(b.id==='auto'){delete S.c[S.act];draw()}
+ if(b.id==='new'){if(Date.now()-arm<5000){arm=0;S=S.tab==='plq'?{...S,pl:null}:{...fresh(S.tab),pl:S.pl};form();($('p-nom')||$('n-0')).focus()}else{arm=Date.now();b.textContent='Tout effacer ? Appuyez encore';b.classList.add('danger');setTimeout(()=>{if(b.isConnected){b.textContent=S.tab==='plq'?'Nouvelle plaque':'Nouveau patient';b.classList.remove('danger')}},5000)}}});
+$('pick').addEventListener('click',e=>{const i=e.target.dataset.act;if(i){if(S.tab==='plq')S.pl.act=i;else S.act=i;draw()}});
+$('pf').onclick=()=>pane('form');$('pv').onclick=()=>{pane('view');scrollTo(0,0)};pane('form');
+/* Thème : sombre par défaut, le choix est gardé dans ce navigateur */
+const mode=m=>{document.documentElement.dataset.mode=m;$('mode').textContent=m==='dark'?'Mode clair':'Mode sombre'};
+let m0='dark';try{m0=localStorage.getItem('mode')||'dark'}catch{}
+mode(m0);$('mode').onclick=()=>{const m=document.documentElement.dataset.mode==='dark'?'light':'dark';mode(m);try{localStorage.setItem('mode',m)}catch{}};
+$('dl').onclick=()=>S.tab==='plq'?getPl('png'):get([cur]);
+$('all').onclick=()=>get(ids().map(report));
+$('pdf').onclick=()=>getPl('pdf');
+const tabs=[...document.querySelectorAll('[role=tab]')];
+tabs.forEach((b,i)=>{b.onclick=()=>{S.tab=b.dataset.tab;form()};b.onkeydown=e=>{const s={ArrowRight:1,ArrowLeft:-1}[e.key];if(s){const n=tabs[(i+s+4)%4];n.click();n.focus()}}});
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>S);
+const start=d=>{if(d&&d.p)S={...fresh(),...d};form()};
+hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script>
+</body>
+</html>
